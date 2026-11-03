@@ -29,7 +29,7 @@ category    = "tooling"
 tags        = ["tracing", "opentelemetry", "otlp", "spans", "traceparent", "observability"]
 repository  = "https://github.com/novolang/tracing-nv"
 maintainers = ["novo-lang"]
-novo        = ">= 0.20.2"
+novo        = ">= 0.23.0"
 
 # A library: no `main`, so `novo pkg build` type-checks and
 # effect-checks every module under `src/` and writes no binary.
@@ -60,4 +60,4 @@ novo        = ">= 0.20.2"
 # the five packages its device bridge brings.  That is a real price on a
 # service that wanted spans and no device, and it is the second argument
 # for splitting logging-nv's `core` half out.
-logging-nv = { path = "../logging-nv" }
+logging-nv = "^0.1.0"

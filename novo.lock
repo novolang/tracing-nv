@@ -4,39 +4,54 @@
 source = "registry"
 url = "https://registry.novo-lang.org"
 req = "^0.2.2"
-version = "0.2.2"
-hash = "21a32699485d5fe48ab52b7a4db3301fdc764ee9064f83b4fd457ee62f8792d0"
+version = "0.2.4"
+hash = "7d5b07a3db35f9fd2ea04e70c07452d0c8465ff8a6617eee3a3ae6dd0b8141af"
 
 [deflog-decoder]
-source = "path"
-path = "../deflog-decoder"
+source = "registry"
+url = "https://registry.novo-lang.org"
+req = "^0.1.0"
+version = "0.1.0"
+hash = "11d8e8afe065958de027f1c58305bd9217f82c558edd66c4f7440fa1d4452b70"
 
 [deflog-parser]
-source = "path"
-path = "../deflog-parser"
+source = "registry"
+url = "https://registry.novo-lang.org"
+req = "^0.1.0"
+version = "0.1.0"
+hash = "a2d9e039e48eb2e0cd20c280b321a467322af9c885f48a36312ce96cdb6c3fe2"
 
 [elf-nv]
-source = "path"
-path = "../elf-nv"
+source = "registry"
+url = "https://registry.novo-lang.org"
+req = "^0.1.0"
+version = "0.1.0"
+hash = "002b37ca9efcf9e009c079a41cbfd74d9b4837ef39adda1beff451d191adc5f6"
 
 [leb128-nv]
 source = "registry"
 url = "https://registry.novo-lang.org"
-req = "^0.1.5"
-version = "0.1.7"
-hash = "71f3ef504785e8bb4c9d7e72151be91dcebc7e11f658552009fae7205725bd53"
+req = "^0.1.8"
+version = "0.1.9"
+hash = "e927b1d4fbf85b9160f39ad533b982d18c3c149e9e6af2200c24d3db17ca73a4"
 
 [logging-nv]
-source = "path"
-path = "../logging-nv"
+source = "registry"
+url = "https://registry.novo-lang.org"
+req = "^0.1.0"
+version = "0.1.0"
+hash = "7400655c91cd95f53120d97b62ea128376595e49f21b88338316802bbfbb8f98"
 
 [rzcobs-nv]
-source = "path"
-path = "../rzcobs-nv"
+source = "registry"
+url = "https://registry.novo-lang.org"
+req = "^0.1.0"
+version = "0.1.0"
+hash = "114353d1c2721f7a1c15ec8bbd1b17c097a86daae5906ae6ec9e54eb96206675"
 
 [zigzag-nv]
 source = "registry"
 url = "https://registry.novo-lang.org"
 req = "^0.1.4"
-version = "0.1.5"
-hash = "0ed80f97d393aba2db5983514e1695b5a1cdf2739c7a681c965d6178067eca8f"
+version = "0.1.6"
+hash = "9b26480ec64139ab5946aea6508e70a7b77869d4bb870c75ba91e4b82fcf9d06"

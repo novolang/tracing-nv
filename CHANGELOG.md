@@ -206,6 +206,16 @@ nothing to change.
   the second argument for splitting logging-nv's `core` half out, which
   logging-core-nv 0.0.1 now is.
 
+This release requires novo 0.23.0 or later.
+
+## 0.0.6 — 2026-10-28
+
+The dependency requirement is raised: `logging-nv` from ^0.0.4 to ^0.0.6.  The newest version of each builds with no migration warning under the 0.22.0 compiler, and the older one drew E2050, E2052 or E2055 warnings into this package's build.  No signature and no behaviour changed.
+
+## 0.0.5 — 2026-10-25
+
+A file that names a sibling module's type, function or constant now has the `use` line for that module (E2033, E2003).  No signature and no behaviour changed.
+
 ## 0.0.4 — 2026-09-28
 
 The dependency ranges move to the dependencies' current releases.  A
