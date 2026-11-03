@@ -23,8 +23,8 @@ nothing to change.
 - **Toolchain floor moves to `>= 0.20.2`**, the version the bodies are
   verified against.  The interface release's floor covered signatures
   and says nothing about the code behind them.
-- **124 tests, all green in both modes and no leak lines.**  `novo test
-  tests` runs all nine suites in one process — 9 of 9 green — and
+- **131 tests, all green in both modes and no leak lines.**  `novo test
+  tests` runs all ten suites in one process — 10 of 10 green — and
   `novo test --isolate` runs each suite against fresh module state with
   the same result.  The eight suites the interface release published —
   the oracle this implementation was fitted to — carry 86 of them;
@@ -37,20 +37,20 @@ nothing to change.
   added line, the `clear_slot` call under `### Changed`.  The ninth,
   `tests/tracing_nv_edge_tests.nv`, is this package's own: 38 tests
   over the edges the specification suites leave standing, including the
-  socket cases against a loopback listener.
-- **Every instrumented line under `src/` is covered or excused.**  697
-  of the 728 lines ran over the nine suites; the other 31 are excused
-  by eleven `// cov: skip` markers, each naming its reason — ten in
-  `trotlp` (the reply-side parsing, which needs a collector that
-  ANSWERS, and which the loopback listener cannot supply from one
-  thread) and one in `trprop` (`hex_value`'s `-1` arm, which its one
-  caller cannot reach because it runs only after `is_hex_run` has
-  accepted the same bytes).  Two of the `trotlp` ten are on the one
-  write-failure path, at the call and on the helper it calls, because a
-  marker excuses only lines indented deeper than the line it names, and
-  the close and the return that used to sit side by side in that branch
-  could not share one.  The measurement is this package's own, run the
-  way publish would run it, for the reason the dependency bullet gives.
+  socket cases against a loopback listener.  The tenth,
+  `tests/trotlp_collector_tests.nv`, is also this package's own: 7
+  tests against a collector that answers, which runs the client in a
+  spawned cell and the collector as the test's loopback listener.
+- **Every instrumented line under `src/` is covered or excused.**  The
+  publish dry-run measures 99% of 712 instrumented lines over the ten
+  suites, with one region excused by a `// cov: skip` marker that names
+  its reason: `trprop`'s `hex_value`, whose `-1` arm its one caller
+  cannot reach because it runs only after `is_hex_run` has accepted the
+  same bytes.  The reply-side parsing and the write-failure path in
+  `trotlp` carry no marker.  `tests/trotlp_collector_tests.nv` reaches
+  them with a collector that answers with a 2xx, a refusal or a reply
+  that is not HTTP, with one that closes without answering, and with one
+  that drops the connection while a document is being written.
 - **logging-nv is a path line for the duration of the work.**  The
   registry's newest logging-nv is 0.0.4 — an interface release whose
   every call panics — and 0.1.0 is implemented in the directory next to

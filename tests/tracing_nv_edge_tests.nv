@@ -18,10 +18,11 @@
 // connection, a real request and a real timeout are asserted with no
 // collector and no network in the room.
 //
-// WHAT IT CANNOT REACH IS MARKED IN `src/`.  A collector that ANSWERS
-// cannot be simulated from one thread: the test would have to accept and
-// write while `trotlp.send` sits in `recv`.  That region carries a
-// `cov: skip` marker with its reason beside it.
+// A COLLECTOR THAT ANSWERS IS IN ANOTHER SUITE.  It has to accept and
+// write while `trotlp.send` sits in `recv`, which one thread cannot do;
+// `trotlp_collector_tests.nv` runs the client in a spawned cell for that.
+// The one region left under a `cov: skip` marker is in `src/trprop.nv`,
+// with its reason beside it.
 
 use std.test
 use std.list

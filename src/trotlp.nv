@@ -103,12 +103,6 @@ impl TracingExporter[net] for TrOtlpExporter
             // `send` counts documents, because a document is all it can
             // see; this is the layer that knows how many spans are in
             // one, and a span count is what a caller of the trait reads.
-            //
-            // cov: skip — reachable only when a collector has answered a
-            // 2xx to this document, and a collector that ANSWERS cannot
-            // be simulated from one thread.  The collector that answers
-            // nothing is the case a suite holds, and it is the one that
-            // costs a service.
             return TrExportOutcome { sent: list.len(spans), dropped: 0, fault: None }
         answer
 
@@ -594,12 +588,6 @@ fn collect_reply(sock: Sock) -> Str [net]
     while more and rounds < 64
         rounds = rounds + 1
         match net.recv(sock, 4096)
-            // cov: skip — the arm that reads bytes needs a collector
-            // that ANSWERS, which cannot be simulated from one thread:
-            // the test would have to accept and write while this call
-            // sits in `recv`.  The arm it DOES reach — a deadline with
-            // nothing on the other end — is the one that hangs a
-            // service.
             Some(chunk) =>
                 text = text + chunk
             None        =>
@@ -608,8 +596,6 @@ fn collect_reply(sock: Sock) -> Str [net]
 
 // The outcome for a document the socket would not take, and the close
 // that goes with it.
-//
-// cov: skip — reached only from the write-failure path in `post`
 fn write_failed(sock: Sock, host: Str, port: Int) -> TrExportOutcome [net]
     net.close(sock)
     TrExportOutcome { sent: 0, dropped: 0,
@@ -621,11 +607,6 @@ fn post(sock: Sock, host: Str, port: Int, route: Str, document: Str,
     net.set_recv_timeout(sock, milliseconds_of(timeout_seconds))
     let request = request_of(host, port, route, document)
     if not net.send(sock, request)
-        // cov: skip — a write that fails needs the connection to break
-        // between the connect above and this call, which no arrangement
-        // of this package's own sockets produces: a listener that never
-        // accepts still takes the bytes, and a listener that has closed
-        // never connects.
         return write_failed(sock, host, port)
     let text = collect_reply(sock)
     net.close(sock)
@@ -634,23 +615,16 @@ fn post(sock: Sock, host: Str, port: Int, route: Str, document: Str,
                                  fault: Some(TrExportUnreachable("the collector at " + host + ":" + str.from_int(port) + " answered nothing within " + str.from_float(timeout_seconds) + " seconds")) }
     // One, because one document is what this function can count; the
     // exporter rewrites the number with the batch length it knows.
-    // cov: skip — needs a collector that answers, which the suite does
-    // not run; the collector that does NOT answer is the case a test
-    // can hold, and it is the one that hangs a service.
     answered(text, 1)
 
 // The first line of a reply: the status line, which is the line the
 // status is read off.
-//
-// cov: skip — needs a collector that answers
 fn first_line(text: Str) -> Str []
     match str.index(text, "\r\n")
         Some(at) => str.slice(text, 0, at)
         None     => text
 
 // The body of a reply, or an empty string when it carries none.
-//
-// cov: skip — needs a collector that answers
 fn body_of(text: Str) -> Str []
     match str.index(text, "\r\n\r\n")
         Some(at) => str.slice(text, at + 4, str.len(text))
@@ -659,8 +633,6 @@ fn body_of(text: Str) -> Str []
 // The status and what to say about it.  A collector's error body is
 // where OTLP puts the reason — "no matching pipeline", "unknown
 // service" — so it is preferred to the reason phrase when there is one.
-//
-// cov: skip — needs a collector that answers
 fn reply_status(text: Str) -> (Int, Str) []
     let parts = str.split(first_line(text), " ")
     if list.len(parts) < 2
@@ -669,7 +641,8 @@ fn reply_status(text: Str) -> (Int, Str) []
         Some(n) => (n, answer_detail(text, parts))
         None    => (0, "the collector's answer was not an HTTP status line")
 
-// cov: skip — needs a collector that answers
+// The reason to report for a reply: the collector's body when it sent one,
+// the reason phrase of the status line otherwise.
 fn answer_detail(text: Str, parts: [Str]) -> Str []
     let body = str.trim(body_of(text))
     if body != ""
@@ -681,8 +654,6 @@ fn answer_detail(text: Str, parts: [Str]) -> Str []
 // reply that is not a status line at all is unreachable rather than
 // refused, because a refusal is a collector that read the document and
 // said no.
-//
-// cov: skip — needs a collector that answers
 fn answered(text: Str, count: Int) -> TrExportOutcome []
     let (status, detail) = reply_status(text)
     if status >= 200 and status < 300

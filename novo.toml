@@ -38,26 +38,9 @@ novo        = ">= 0.23.0"
 "README.md" = "Spans, context and exporters"
 
 [dependencies]
-# The log record a span carries its trace id into.
-#
-# WHY THE DEPENDENCY EXISTS AT ALL.  `trlog.with_trace` puts the trace
-# id, the span id and the sampled flag into an `LgRecord`, which is the
-# one thing that makes a log line and a span findable from each other —
-# and it is the reason anybody runs both.  The type has to cross for
-# that to be checkable rather than described.
-#
-# A PATH, and not the registry range, because the registry's newest
-# logging-nv is 0.0.4 — an interface release whose every call panics —
-# while 0.1.0 is implemented in the directory next to this one.  Per
-# PATH-DEPENDENCIES.md this is development scaffolding rather than
-# release state: `novo pkg publish` refuses a path line (`--dry-run`
-# included), because the tarball would carry the path and send every
-# consumer to a directory that is not on their machine.  The line
-# becomes `logging-nv = "^0.1.0"` once logging-nv is published, and
-# until then this package's five shard rows are unmeasured.
-#
-# What it costs: logging-nv's own closure, which today is ansi-nv plus
-# the five packages its device bridge brings.  That is a real price on a
-# service that wanted spans and no device, and it is the second argument
-# for splitting logging-nv's `core` half out.
+# The log record a span carries its trace id into.  `trlog.with_trace`
+# puts the trace id, the span id and the sampled flag into an `LgRecord`,
+# which is what makes a log line and a span findable from each other, and
+# the type has to cross for that to be checkable rather than described.
+# logging-nv 0.1.0 is on the registry.
 logging-nv = "^0.1.0"

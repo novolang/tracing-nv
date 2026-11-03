@@ -281,6 +281,7 @@ novo test tests/trprop_tests.nv            # the W3C headers, and the restart ru
 novo test tests/trsample_tests.nv          # who decides, and what a decision means
 novo test tests/trexport_tests.nv          # the batch, and the exporter trait
 novo test tests/trotlp_tests.nv            # the document a collector receives
+novo test tests/trotlp_collector_tests.nv  # a collector that answers, and one that breaks
 novo test tests/trid_tests.nv              # the effects, and the seeded identifiers
 novo test tests/trlog_tests.nv             # the join key, in both directions
 ```
@@ -314,12 +315,25 @@ in-memory exporter, whose implementation supplies exactly `[mutate]`.
 leave standing: an empty batch, a negative slot, a ratio of `2.0`, a field under
 `trace_id` that is not text, a sink that refuses, and the socket cases — which
 run against a loopback listener, so a connect, a request and a timeout are real
-without a collector in the room. What it cannot reach is the reply side: a
-collector that ANSWERS cannot be simulated from one thread, so `first_line`,
-`body_of`, `reply_status`, `answer_detail`, `answered` and the read arm of
-`collect_reply` carry the ten `cov: skip` markers in `src/trotlp.nv`, each with
-its reason beside it — the tenth is the write-failure path, which needs a
-connection that breaks between the connect and the write.
+without a collector in the room.
+
+`tests/trotlp_collector_tests.nv` is the suite for a collector that answers. A
+connect-and-write client blocks in `recv`, so a collector that replies has to
+accept and write while it waits, and one thread cannot do both: the client runs
+in a spawned cell and the collector is the test's own loopback listener on a
+port the kernel picks. It accepts one connection, reads the whole request,
+writes a canned reply and closes. The cases are a 2xx, a refusal with a body, a
+refusal with only a reason phrase, a reply that is not a status line, a status
+line with no line ending, a collector that closes without answering, and a
+collector that drops the connection while a document too large for the socket
+buffers is still being written. The suite asserts the request bytes as well as
+the outcome: the route, the `Host` header and a `Content-Length` that counts
+bytes rather than characters. Nothing in it sleeps, compares two clock readings
+or leaves the machine.
+
+One `cov: skip` marker is left in `src/`, in `hex_value` in `src/trprop.nv`. Its
+`-1` arm is unreachable because its one caller runs only after `is_hex_run` has
+accepted the same two bytes.
 
 ## Licence
 

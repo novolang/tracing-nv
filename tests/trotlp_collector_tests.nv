@@ -1,0 +1,260 @@
+// trotlp_collector_tests.nv — the OTLP exporter against a collector that
+// answers, and against a connection that breaks.
+//
+// WHY A SECOND CELL.  `trotlp.send` connects, writes the document and then
+// sits in `recv` until the collector answers or the deadline passes.  A
+// collector that answers has to accept and write while that call is
+// blocked, and one thread cannot do both.  The client half therefore runs
+// in a spawned cell and the collector is this file's own code in the test's
+// cell, the shape `modbus-nv` and `redis-nv` use for the same reason.
+//
+// THE COLLECTOR IS LOOPBACK AND ITS PORT IS THE KERNEL'S.
+// `net.listen_on("127.0.0.1", 0)` asks for an unused port, nothing here
+// reaches the network, and nothing waits on a sleep: the collector accepts
+// one connection, reads the whole request, writes a canned reply and
+// closes, and `cell.join` returns when the client has finished.  The
+// deadlines on the client are a bound for a case that goes wrong, not a
+// delay a case relies on.
+//
+// WHAT CROSSES THE CELL BOUNDARY IS ONE INTEGER.  The client cannot hand
+// back an outcome, so it packs the facts a case asserts into a number:
+// the status of a refusal, the kind of fault, the span count the outcome
+// reports as sent, and whether the fault's message names what the case
+// expects.  `report` builds the expected number in the same shape.
+//
+// THE CASES AND WHAT EACH PINS.
+//
+//   * a 2xx is a clean send, and the span count is the batch's;
+//   * a 4xx or 5xx is a refusal that carries the collector's body, or the
+//     reason phrase when there is no body, or nothing when the status line
+//     has no phrase;
+//   * a reply that is not a status line is unreachable, not refused,
+//     because a refusal is a collector that read the document;
+//   * a status line with no line ending is still a status;
+//   * a collector that closes without answering is a fault, not a hang;
+//   * a connection the collector drops before the document is written is
+//     a write failure, named as one.
+
+use std.test
+use std.net
+use std.str
+use trexport
+use trotlp
+use trspan
+use trctx
+
+// The document every case sends.  Ten bytes, and eleven characters would
+// be a miscount: the `é` is two bytes, which is the length `Content-Length`
+// has to carry.
+fn the_document() -> Str
+    "{\"n\":\"é\"}"
+
+// A document far larger than the buffers a loopback pair holds, so that a
+// write to a peer that has gone cannot finish into them.
+fn a_huge_document() -> Str
+    var text = "{\"pad\":\"0123456789abcdef"
+    for i in 0..20
+        text = text + text
+    text + "\"}"
+
+fn a_span(name: Str) -> TrSpan
+    trspan.finish(
+        trspan.start(name, TrServer,
+                     trctx.span_context("4bf92f3577b34da6a3ce929d0e0e4736",
+                                        "00f067aa0ba902b7", 1, "", false),
+                     None, 1757548800.0),
+        1757548800.5)
+
+// The numbers the client reports.  `kind` is 0 for no fault, 1 for an
+// unreachable collector, 2 for a refusal and 3 for anything else; the
+// last digit is 1 when the fault's message holds the expected text.
+fn report(status: Int, kind: Int, sent: Int) -> Int
+    status * 1000 + kind * 100 + sent * 10 + 1
+
+fn kind_of(f: ?TrExportFault) -> Int
+    match f
+        None                         => 0
+        Some(TrExportUnreachable(_)) => 1
+        Some(TrExportRefused(_, _))  => 2
+        Some(_)                      => 3
+
+fn status_of(f: ?TrExportFault) -> Int
+    match f
+        Some(TrExportRefused(s, _)) => s
+        _                           => 0
+
+// What the message of the fault of each case has to contain.
+fn expected_text(c: Int) -> Str
+    match c
+        2  => "no matching pipeline"
+        3  => "Not Found"
+        4  => "unknown service"
+        5  => "not an HTTP status line"
+        6  => "not an HTTP status line"
+        8  => "status 500: "
+        9  => "answered nothing"
+        10 => "could not be written"
+        _  => ""
+
+fn detail_ok(c: Int, f: ?TrExportFault) -> Bool
+    match f
+        None    => true
+        Some(x) => str.contains(x.message(), expected_text(c))
+
+fn summary(c: Int, out: TrExportOutcome) -> Int
+    let ok = if detail_ok(c, out.fault)
+        1
+    else
+        0
+    status_of(out.fault) * 1000 + kind_of(out.fault) * 100 + out.sent * 10 + ok
+
+// The client half, run in a cell of its own.  `packed` is the port the
+// collector listens on times sixteen, plus the case number.
+fn collector_client(packed: Int) -> Int [net]
+    let port = packed / 16
+    let c = packed - port * 16
+    let base = "http://127.0.0.1:" + str.from_int(port)
+    if c == 1
+        let x = trotlp.with_timeout(
+                    trotlp.exporter(base + "/otel", trotlp.resource("checkout", [])), 3.0)
+        return summary(c, x.export([a_span("GET /users"), a_span("GET /orders")]))
+    if c == 10
+        return summary(c, trotlp.send(base, a_huge_document(), 3.0))
+    summary(c, trotlp.send(base, the_document(), 3.0))
+
+// How much of the request has arrived: the head, and then as many body
+// bytes as its `Content-Length` promised.
+fn request_complete(text: Str) -> Bool
+    match str.index(text, "\r\n\r\n")
+        None     => false
+        Some(at) =>
+            let marker = "Content-Length: "
+            match str.index(text, marker)
+                None    => true
+                Some(m) =>
+                    let from = m + str.len(marker)
+                    let rest = str.slice(text, from, str.len(text))
+                    let line_end = str.index(rest, "\r\n") ?? str.len(rest)
+                    let want = str.to_int(str.slice(rest, 0, line_end)) ?? 0
+                    str.len(text) >= at + 4 + want
+
+// Everything the client wrote, read up to a bound.  Reading all of it
+// before the reply goes back is what keeps the close that follows from
+// being a reset that discards the reply.
+fn read_request(peer: Sock) -> Str [net]
+    let _ = net.set_recv_timeout(peer, 3000)
+    var text = ""
+    var rounds = 0
+    while rounds < 64 and not request_complete(text)
+        rounds = rounds + 1
+        match net.recv(peer, 4096)
+            Some(chunk) =>
+                text = text + chunk
+            None        =>
+                rounds = 64
+    text
+
+// One collector, one connection.  It reads the request when `read` is
+// true, writes `reply` when there is one, closes, and answers the client's
+// report together with what the client wrote.
+fn serve(c: Int, read: Bool, reply: Str) -> (Int, Str) [io, net, time, ipc]
+    var result = 0 - 1
+    var request = ""
+    match net.listen_on("127.0.0.1", 0)
+        None         => test.fail("the loopback listener did not open")
+        Some(server) =>
+            let port = net.local_port(server)
+            let h = cell.spawn(collector_client, port * 16 + c)
+            test.assert(h != 0)
+            match net.accept(server)
+                None               => test.fail("the client never connected")
+                Some((peer, addr)) =>
+                    if read
+                        request = read_request(peer)
+                    if reply != ""
+                        let _ = net.send(peer, reply)
+                    net.close(peer)
+            result = cell.join(h)
+            net.close(server)
+    (result, request)
+
+fn ok_reply() -> Str
+    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}"
+
+@test
+fn test_a_2xx_answer_is_a_clean_send_and_the_request_is_well_formed() [io, net, time, ipc]
+    let (got, request) = serve(0, true, ok_reply())
+
+    test.case("the outcome reports one document sent and no fault")
+    test.assert_eq(got, report(0, 0, 1))
+
+    test.case("the request line names the traces route and the host carries the port")
+    test.assert(str.starts_with(request, "POST /v1/traces HTTP/1.1\r\nHost: 127.0.0.1:"))
+
+    test.case("the content type is JSON and the user agent names the package")
+    test.assert(str.contains(request, "\r\nContent-Type: application/json\r\n"))
+    test.assert(str.contains(request, "\r\nUser-Agent: tracing-nv\r\n"))
+    test.assert(str.contains(request, "\r\nConnection: close\r\n"))
+
+    test.case("Content-Length is the byte length of the document, not its character count")
+    test.assert(str.contains(request, "\r\nContent-Length: 10\r\n"))
+    test.assert(str.ends_with(request, "\r\n\r\n" + the_document()))
+
+@test
+fn test_the_exporter_counts_the_spans_of_the_batch_a_2xx_accepted() [io, net, time, ipc]
+    let (got, request) = serve(1, true, ok_reply())
+
+    test.case("the exporter rewrites the document count with the batch length")
+    test.assert_eq(got, report(0, 0, 2))
+
+    test.case("and a base URL with a path keeps it in front of the traces route")
+    test.assert(str.starts_with(request, "POST /otel/v1/traces HTTP/1.1\r\n"))
+
+@test
+fn test_a_refusal_carries_the_collectors_own_words() [io, net, time, ipc]
+    test.case("a 503 with a body: the body is preferred to the reason phrase")
+    let (a, _) = serve(2, true,
+                       "HTTP/1.1 503 Service Unavailable\r\nContent-Length: 20\r\n\r\nno matching pipeline")
+    test.assert_eq(a, report(503, 2, 0))
+
+    test.case("a 404 with no body falls back to the reason phrase")
+    let (b, _) = serve(3, true, "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n")
+    test.assert_eq(b, report(404, 2, 0))
+
+    test.case("a body is trimmed, so a collector that ends it with a newline reads clean")
+    let (d, _) = serve(4, true, "HTTP/1.1 400 Bad Request\r\n\r\nunknown service\n")
+    test.assert_eq(d, report(400, 2, 0))
+
+    test.case("a status line with no phrase and no line ending is a refusal with no reason")
+    let (e, _) = serve(8, true, "HTTP/1.1 500")
+    test.assert_eq(e, report(500, 2, 0))
+
+@test
+fn test_a_reply_that_is_not_a_status_line_is_unreachable_and_not_refused() [io, net, time, ipc]
+    test.case("one word, with no space to split a status off")
+    let (a, _) = serve(5, true, "garbage")
+    test.assert_eq(a, report(0, 1, 0))
+
+    test.case("a status that is not a number")
+    let (b, _) = serve(6, true, "HTTP/1.1 abc\r\n\r\n")
+    test.assert_eq(b, report(0, 1, 0))
+
+@test
+fn test_a_status_line_without_a_line_ending_still_carries_its_status() [io, net, time, ipc]
+    test.case("a bare 204 is read off the whole reply, and has no body to find")
+    let (got, _) = serve(7, true, "HTTP/1.1 204")
+    test.assert_eq(got, report(0, 0, 1))
+
+@test
+fn test_a_collector_that_closes_without_answering_is_a_fault_and_not_a_hang() [io, net, time, ipc]
+    let (got, request) = serve(9, true, "")
+
+    test.case("it read the whole document and said nothing, so the outcome is unreachable")
+    test.assert_eq(got, report(0, 1, 0))
+    test.assert(str.ends_with(request, the_document()))
+
+@test
+fn test_a_connection_the_collector_drops_before_the_write_finishes_names_the_write() [io, net, time, ipc]
+    test.case("the collector accepts and closes without reading, and the document cannot fit in the buffers")
+    let (got, _) = serve(10, false, "")
+    test.assert_eq(got, report(0, 1, 0))
