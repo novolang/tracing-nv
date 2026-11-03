@@ -20,7 +20,7 @@ nothing to change.
 - **Stability moves from `draft` to `experimental`.**  Draft is the mark
   of a release whose bodies are `todo()`; this one has none, and what
   stays provisional is the surface rather than the code.
-- **Toolchain floor moves to `>= 0.20.2`**, the version the bodies are
+- **Toolchain floor moves to `>= 0.23.0`**, the version the bodies are
   verified against.  The interface release's floor covered signatures
   and says nothing about the code behind them.
 - **131 tests, all green in both modes and no leak lines.**  `novo test
@@ -51,14 +51,9 @@ nothing to change.
   them with a collector that answers with a 2xx, a refusal or a reply
   that is not HTTP, with one that closes without answering, and with one
   that drops the connection while a document is being written.
-- **logging-nv is a path line for the duration of the work.**  The
-  registry's newest logging-nv is 0.0.4 — an interface release whose
-  every call panics — and 0.1.0 is implemented in the directory next to
-  this one, so the manifest names the directory.  The consequence is a
-  fact about this release and is stated rather than worked around:
-  `novo pkg publish --dry-run` refuses at that line (`novo.toml:63`),
-  so this package's five shard rows and its coverage line have not been
-  measured.  The line becomes a registry range when logging-nv ships.
+- **logging-nv is a registry dependency, `^0.1.0`.**  logging-nv 0.1.0 is
+  on the registry, so `novo pkg publish --dry-run` runs the package's
+  shard rows and its coverage line; both are measured.
 
 ### Added
 
