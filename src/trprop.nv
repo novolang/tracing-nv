@@ -83,20 +83,6 @@ pub enum TrPropReason
 fn is_hex_byte(b: Int) -> Bool []
     b >= '0' and b <= '9' or b >= 'a' and b <= 'f'
 
-// hex_value is the value of one such digit, or -1 for anything else.
-fn hex_value(b: Int) -> Int []
-    if b >= '0' and b <= '9'
-        return b - '0'
-    if b >= 'a' and b <= 'f'
-        return b - 'a' + 10
-    // cov: skip — the one caller, `flags_value`, runs only after
-    // `is_hex_run` has accepted the same two bytes, and its own fallback
-    // byte is `0`; a byte that is not a digit cannot arrive.  The arm is
-    // here because the function is total, the way `trsample`'s twin
-    // documents, and its twin IS reached — through a trace id, which
-    // nothing has checked.
-    -1
-
 // is_hex_run is a field of exactly this width made of lowercase hex
 // digits, zeroes included.
 fn is_hex_run(s: Str, width: Int) -> Bool []
@@ -161,7 +147,7 @@ fn flags_text(flags: Int) -> Str []
 
 // flags_value is those two digits back as a byte.
 fn flags_value(s: Str) -> Int []
-    hex_value(str.byte_at_or(s, 0, '0')) * 16 + hex_value(str.byte_at_or(s, 1, '0'))
+    ascii.hex_value(str.byte_at_or(s, 0, '0')) * 16 + ascii.hex_value(str.byte_at_or(s, 1, '0'))
 
 // state_entries is a `tracestate` split on its commas, trimmed, with
 // the empty entries dropped.

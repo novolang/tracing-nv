@@ -5,6 +5,13 @@ All notable changes to tracing-nv are recorded here. The format is
 package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 with the pre-1.0 rule that a breaking change bumps the MINOR number.
 
+## 0.1.1 — 2026-11-29
+
+### Changed
+
+- The two hexadecimal digits of a `trace-flags` byte in `trprop` are read with `ascii.hex_value`; the private `hex_value` is gone. The field is checked to be lowercase hexadecimal before it is read, so no answer changed; the lowercase-only digit reader of `trsample` stays, since the ratio key skips an upper-case digit where `ascii.hex_value` counts it. No signature changed.
+- The toolchain floor is 0.26.3, the release that has these calls.
+
 ## 0.1.0 — 2026-10-11
 
 The package is implemented.  Every body behind the 0.0.4 interface is
