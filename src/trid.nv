@@ -80,14 +80,6 @@ pub fn tracer(s: TrSampler) -> TrTracer []
 pub fn tracer_for(s: TrSampler, sc: TrScope) -> TrTracer []
     TrTracer { sampler: s, scope: sc }
 
-// hex_digit is one nibble as the lowercase hex digit it is written with.
-// The same four lines every hex-writing module in this package has, kept
-// private here because this one MINTS ids while the others format a
-// value they were handed.
-fn hex_digit(d: Int) -> Str []
-    let i = d & 15
-    str.slice("0123456789abcdef", i, i + 1)
-
 // hex_of_rand is an id of this many hex characters, drawn from the
 // machine's entropy.
 //
@@ -98,7 +90,7 @@ fn hex_digit(d: Int) -> Str []
 fn hex_of_rand(digits: Int) -> Str [rand]
     var out = ""
     for i in 0..digits
-        out = out + hex_digit(rand.int(16))
+        out = out + str.from_byte(ascii.hex_digit(rand.int(16), false))
     out
 
 // A new 128-bit trace id, as 32 lowercase hex characters.
@@ -460,7 +452,7 @@ fn seeded_hex8(seed: Int, step: Int, salt: Int) -> Str []
         // Most significant nibble first, the order every hex id is
         // written in.
         let shift = (7 - i) * 4
-        out = out + hex_digit((x >> shift) & 15)
+        out = out + str.from_byte(ascii.hex_digit(x >> shift, false))
     out
 
 // The trace and span ids for a seed and a step.

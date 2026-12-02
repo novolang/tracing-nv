@@ -5,6 +5,12 @@ All notable changes to tracing-nv are recorded here. The format is
 package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 with the pre-1.0 rule that a breaking change bumps the MINOR number.
 
+## 0.1.2 — 2026-12-02
+
+### Changed
+
+- The three private `hex_digit` functions of `trid`, `trotlp` and `trprop` are gone. The id writer, the OTLP `\u00xx` escape and the `trace-flags` writer call `ascii.hex_digit(n, false)` through `str.from_byte`; the call reads the low four bits of its argument, as the functions did, so no answer changed. No signature changed.
+
 ## 0.1.1 — 2026-11-29
 
 ### Changed

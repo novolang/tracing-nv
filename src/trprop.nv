@@ -134,16 +134,11 @@ fn id_reason(s: Str, width: Int, field: Str) -> TrPropReason []
 fn refused(reason: TrPropReason) -> TrPropagation []
     TrPropagation { context: trctx.invalid_context(), reason: reason, restart: true }
 
-// hex_digit is one hex digit, for any nibble.
-fn hex_digit(d: Int) -> Str []
-    let i = d & 15
-    str.slice("0123456789abcdef", i, i + 1)
-
 // flags_text is the `trace-flags` byte as the two lowercase hex digits
 // the header spells it with — `1` is `01` and not `1`, which is the
 // detail that makes a written header 55 characters every time.
 fn flags_text(flags: Int) -> Str []
-    hex_digit((flags & 255) >> 4) + hex_digit(flags & 255)
+    str.from_byte(ascii.hex_digit(flags >> 4, false)) + str.from_byte(ascii.hex_digit(flags, false))
 
 // flags_value is those two digits back as a byte.
 fn flags_value(s: Str) -> Int []

@@ -155,11 +155,7 @@ fn control_escape(b: Int) -> Str []
 
 // One byte as two lowercase hex digits.
 fn hex_byte(b: Int) -> Str []
-    hex_digit((b & 255) >> 4) + hex_digit(b & 15)
-
-fn hex_digit(d: Int) -> Str []
-    let i = d & 15
-    str.slice("0123456789abcdef", i, i + 1)
+    str.from_byte(ascii.hex_digit(b >> 4, false)) + str.from_byte(ascii.hex_digit(b, false))
 
 // One attribute value in its OTLP wrapper: a one-key object naming the
 // type.  An integer is written as a STRING inside that object, because
